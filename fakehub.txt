@@ -1,0 +1,116 @@
+To create an exact replica of the GitHub contributions chart (52x7 grid), you'll need to replicate several design elements based on GitHub’s official SVG chart structure and styles. GitHub renders these charts as SVGs using a defined structure. Here's everything you need — comprehensive and exact design data, including the layout, sizes, colors, spacing, and structure.
+
+✅ GITHUB CONTRIBUTIONS CHART STRUCTURE
+🔲 GRID STRUCTURE:
+
+Dimensions: 52 columns (weeks) × 7 rows (days of week)
+
+Total squares: 364 (52 × 7)
+
+🧱 EACH SQUARE (CELL):
+
+Shape: Square (<rect> SVG element)
+
+Size: 10px × 10px
+
+Corner Radius: 2px (rx="2" in SVG)
+
+Spacing (gap): 2px between squares horizontally and vertically
+
+📐 POSITIONING:
+
+Horizontal Step: width + gap = 10px + 2px = 12px
+
+Vertical Step: 10px + 2px = 12px
+
+Each week is a group <g> with a transform="translate(x,0)", where x = weekIndex * 12
+
+🎨 COLOR PALETTE
+
+GitHub uses 5 shades to indicate contribution intensity:
+
+Default GitHub Color Scheme:
+Level	Hex Color	Description
+0	#ebedf0	No contributions
+1	#9be9a8	Low
+2	#40c463	Medium
+3	#30a14e	High
+4	#216e39	Very high
+
+You can allow users to customize these 5 levels (e.g., allow rainbow themes or branding).
+
+🗓️ AXES & LABELS
+Days of the Week:
+
+Usually labels only for Monday, Wednesday, Friday or Monday and Wednesday, depending on chart size
+
+Placed to the left of the grid
+
+Font: GitHub uses Helvetica, Arial, or sans-serif, font-size: 9px
+
+Months:
+
+Labeled above each week
+
+The label starts only when a new month begins (GitHub auto-detects the start of a new month)
+
+Font: same as above, font-size: 9px
+
+🔤 FONT & TEXT STYLES
+
+Font family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif
+
+Font size: 9px
+
+Fill color: Usually #767676 or #6e7781 for labels
+
+🧩 SVG STRUCTURE (SAMPLE)
+
+The main <svg> wraps everything.
+
+The first <g transform="translate(20, 20)"> creates margin for day/month labels.
+
+Inside, each <g> with translate(x,0) is a week.
+
+Each <rect> is a day, y is offset by 12px per row.
+
+📏 FULL SVG DIMENSIONS
+
+Total width: 52 weeks * 12px + margin = 624 + ~80 = ~700–721px
+
+Total height: 7 rows * 12px + labels = 84 + ~20 = ~110px
+
+🧰 IMPLEMENTATION TIPS
+
+Use HTML Canvas, SVG, or a pixel grid UI (e.g., React or Vue with flex/grid) for rendering
+
+Allow users to:
+
+Click on each square to change its color
+
+Choose from predefined GitHub themes or set custom colors
+
+Download as PNG (convert SVG to PNG via canvas or a library like html-to-image or dom-to-image)
+
+🔗 REFERENCES
+
+GitHub chart structure: You can inspect it by visiting a profile and inspecting the SVG under .js-calendar-graph-svg
+
+GitHub color themes are stored in CSS variables on the site, or in:
+
+GitHub Primer Design System
+
+[GitHub API responses](e.g., https://github.com/users/{username}/contributions)
+
+✅ SUMMARY CHECKLIST FOR DESIGN
+Feature	Value
+Grid size	52 columns × 7 rows
+Cell size	10px × 10px
+Cell spacing	2px
+SVG padding	~20px on top and left
+Rect corner radius	2px
+Horizontal step	12px
+Vertical step	12px
+Default colors	5 shades of green
+Font	Helvetica / Arial / sans
+Export format	PNG / SVG

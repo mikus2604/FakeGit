@@ -1,0 +1,637 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>FakeGit: Fake GitHub Contributions Generator</title>
+    <style>
+        /* === RESET & BASE STYLES === */
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        /* === CSS VARIABLES FOR THEMING === */
+        :root {
+            /* Light theme colors (default) */
+            --bg-primary: #ffffff;
+            --bg-secondary: #f6f8fa;
+            --bg-tertiary: #ffffff;
+            --text-primary: #24292f;
+            --text-secondary: #57606a;
+            --text-tertiary: #6e7781;
+            --border-default: #d0d7de;
+            --border-muted: #d0d7de;
+            --shadow-color: rgba(0, 0, 0, 0.05);
+            --button-bg: #f6f8fa;
+            --button-border: #d0d7de;
+            --button-hover-bg: #f3f4f6;
+            --button-hover-border: #c1c8d0;
+            --button-active-bg: #e9ecef;
+            --button-primary-bg: #2da44e;
+            --button-primary-hover: #2c974b;
+            --link-color: #0969da;
+            --square-hover-stroke: rgba(0, 0, 0, 0.3);
+
+            /* Contribution colors - Light theme */
+            --contrib-0: #ebedf0;
+            --contrib-1: #9be9a8;
+            --contrib-2: #40c463;
+            --contrib-3: #30a14e;
+            --contrib-4: #216e39;
+        }
+
+        [data-theme="dark"] {
+            /* Dark theme colors */
+            --bg-primary: #0d1117;
+            --bg-secondary: #161b22;
+            --bg-tertiary: #0d1117;
+            --text-primary: #e6edf3;
+            --text-secondary: #7d8590;
+            --text-tertiary: #7d8590;
+            --border-default: #30363d;
+            --border-muted: #21262d;
+            --shadow-color: rgba(0, 0, 0, 0.3);
+            --button-bg: #21262d;
+            --button-border: #30363d;
+            --button-hover-bg: #30363d;
+            --button-hover-border: #8b949e;
+            --button-active-bg: #292e36;
+            --button-primary-bg: #238636;
+            --button-primary-hover: #2ea043;
+            --link-color: #58a6ff;
+            --square-hover-stroke: rgba(255, 255, 255, 0.3);
+
+            /* Contribution colors - Dark theme */
+            --contrib-0: #161b22;
+            --contrib-1: #0e4429;
+            --contrib-2: #006d32;
+            --contrib-3: #26a641;
+            --contrib-4: #39d353;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+            background: var(--bg-primary);
+            color: var(--text-primary);
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            min-height: 100vh;
+            padding: 40px 20px;
+            transition: background-color 0.3s ease, color 0.3s ease;
+        }
+
+        /* === HEADER === */
+        h1 {
+            font-size: 32px;
+            font-weight: 600;
+            margin-bottom: 10px;
+            text-align: center;
+        }
+
+        .subtitle {
+            font-size: 14px;
+            color: var(--text-secondary);
+            margin-bottom: 30px;
+            text-align: center;
+        }
+
+        /* === THEME TOGGLE === */
+        .theme-toggle {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+        }
+
+        .theme-toggle-btn {
+            width: 40px;
+            height: 40px;
+            border-radius: 6px;
+            border: 1px solid var(--border-default);
+            background: var(--button-bg);
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all 0.2s ease;
+            padding: 0;
+        }
+
+        .theme-toggle-btn:hover {
+            background: var(--button-hover-bg);
+            border-color: var(--button-hover-border);
+        }
+
+        .theme-icon {
+            width: 20px;
+            height: 20px;
+            fill: var(--text-primary);
+            transition: opacity 0.2s ease;
+        }
+
+        .sun-icon,
+        .moon-icon {
+            position: absolute;
+        }
+
+        /* === CONTAINER === */
+        .container {
+            background: var(--bg-tertiary);
+            border: 1px solid var(--border-default);
+            border-radius: 6px;
+            padding: 30px;
+            box-shadow: 0 1px 3px var(--shadow-color);
+            max-width: 950px;
+            width: 100%;
+            transition: background-color 0.3s ease, border-color 0.3s ease;
+        }
+
+        /* === CHART AREA === */
+        #export-area {
+            padding: 50px 50px 20px 50px;
+            background: transparent;
+        }
+
+        .chart-header {
+            margin-bottom: 0;
+        }
+
+        .contribution-count {
+            font-size: 16px;
+            font-weight: 400;
+            color: var(--text-primary);
+            margin: 0 0 8px 0;
+        }
+
+        .contribution-number {
+            font-weight: 600;
+        }
+
+        .chart-wrapper {
+            overflow: visible;
+            margin-bottom: 0;
+        }
+
+        #contributions-chart {
+            display: block;
+        }
+
+        /* === SVG STYLES === */
+        .contribution-square {
+            cursor: pointer;
+            transition: stroke 0.1s ease;
+        }
+
+        .contribution-square:hover {
+            stroke: var(--square-hover-stroke);
+            stroke-width: 1px;
+        }
+
+        /* Month labels - 14px */
+        .month-label {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+            font-size: 14px;
+            font-weight: 400;
+            fill: var(--text-tertiary);
+            user-select: none;
+        }
+
+        /* Day labels - 14px */
+        .day-label {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+            font-size: 14px;
+            font-weight: 400;
+            fill: var(--text-tertiary);
+            user-select: none;
+        }
+
+        /* === CONTROLS === */
+        .controls {
+            display: flex;
+            gap: 15px;
+            justify-content: center;
+            align-items: center;
+            margin-top: 20px;
+            flex-wrap: wrap;
+        }
+
+        button {
+            font-family: inherit;
+            font-size: 14px;
+            font-weight: 500;
+            padding: 10px 20px;
+            border: 1px solid var(--button-border);
+            border-radius: 6px;
+            background: var(--button-bg);
+            color: var(--text-primary);
+            cursor: pointer;
+            transition: all 0.2s ease;
+        }
+
+        button:hover {
+            background: var(--button-hover-bg);
+            border-color: var(--button-hover-border);
+        }
+
+        button:active {
+            background: var(--button-active-bg);
+            transform: scale(0.98);
+        }
+
+        button.primary {
+            background: var(--button-primary-bg);
+            border-color: var(--button-primary-bg);
+            color: #ffffff;
+        }
+
+        button.primary:hover {
+            background: var(--button-primary-hover);
+            border-color: var(--button-primary-hover);
+        }
+
+        /* === LEGEND === */
+        .legend {
+            display: flex;
+            align-items: center;
+            justify-content: flex-end;
+            gap: 4px;
+            font-size: 11px;
+            color: var(--text-secondary);
+            margin-top: 15px;
+        }
+
+        .legend-text {
+            margin-right: 4px;
+        }
+
+        .legend-square {
+            width: 10px;
+            height: 10px;
+            border-radius: 2px;
+            display: inline-block;
+        }
+
+        .legend-hint {
+            font-size: 11px;
+            color: var(--text-secondary);
+            text-align: right;
+            margin-top: 8px;
+        }
+
+        /* === FOOTER === */
+        footer {
+            margin-top: 40px;
+            font-size: 12px;
+            color: var(--text-secondary);
+            text-align: center;
+        }
+
+        footer a {
+            color: var(--link-color);
+            text-decoration: none;
+        }
+
+        footer a:hover {
+            text-decoration: underline;
+        }
+    </style>
+</head>
+<body>
+    <!-- THEME TOGGLE -->
+    <div class="theme-toggle">
+        <button class="theme-toggle-btn" onclick="toggleTheme()" aria-label="Toggle theme">
+            <svg class="theme-icon sun-icon" viewBox="0 0 16 16" style="display: none;">
+                <path d="M8 12a4 4 0 1 1 0-8 4 4 0 0 1 0 8Zm0-1.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5Zm5.25-6.5h.01a.75.75 0 0 1 0 1.5h-.01a.75.75 0 0 1 0-1.5ZM2.75 4h-.01a.75.75 0 0 1 0 1.5h.01a.75.75 0 0 1 0-1.5Zm9.78 6.22.01-.01a.75.75 0 0 1 1.06 1.06l-.01.01a.75.75 0 1 1-1.06-1.06ZM3.47 3.47.01.01a.75.75 0 0 1 1.06-1.06l.01.01a.75.75 0 1 1-1.06 1.06Zm9.78-6.22.01.01a.75.75 0 0 1-1.06 1.06l-.01-.01a.75.75 0 1 1 1.06-1.06ZM3.47 12.53.01.01a.75.75 0 0 1-1.06 1.06l.01.01a.75.75 0 0 1 1.06-1.06ZM8 0a.75.75 0 0 1 .75.75v.01a.75.75 0 0 1-1.5 0V.75A.75.75 0 0 1 8 0Zm0 14a.75.75 0 0 1 .75.75v.01a.75.75 0 0 1-1.5 0v-.01A.75.75 0 0 1 8 14Z"/>
+            </svg>
+            <svg class="theme-icon moon-icon" viewBox="0 0 16 16">
+                <path d="M9.598 1.591a.75.75 0 0 1 .785-.175 7 7 0 1 1-8.967 8.967.75.75 0 0 1 .961-.96 5.5 5.5 0 0 0 7.046-7.046.75.75 0 0 1 .175-.786Zm1.616 1.945a7 7 0 0 1-7.678 7.678 5.5 5.5 0 1 0 7.678-7.678Z"/>
+            </svg>
+        </button>
+    </div>
+
+    <!-- HEADER -->
+    <h1>FakeGit: Fake GitHub Contributions Generator</h1>
+    <p class="subtitle">Left-click to cycle levels • Right-click to clear • Export as PNG</p>
+
+    <!-- MAIN CONTAINER -->
+    <div class="container">
+        <!-- EXPORT AREA (for PNG download) -->
+        <div id="export-area">
+            <!-- CHART HEADER -->
+            <div class="chart-header">
+                <h2 class="contribution-count">
+                    <span class="contribution-number" id="total-contributions">0</span> contributions in the last year
+                </h2>
+            </div>
+
+            <!-- CHART AREA -->
+            <div class="chart-wrapper">
+                <svg id="contributions-chart" width="785" height="130"></svg>
+            </div>
+        </div>
+
+        <!-- LEGEND -->
+        <div class="legend">
+            <span class="legend-text">Less</span>
+            <span class="legend-square" id="legend-0"></span>
+            <span class="legend-square" id="legend-1"></span>
+            <span class="legend-square" id="legend-2"></span>
+            <span class="legend-square" id="legend-3"></span>
+            <span class="legend-square" id="legend-4"></span>
+            <span class="legend-text">More</span>
+        </div>
+
+        <!-- LEGEND HINT -->
+        <div class="legend-hint">
+            Right-click to clear cell
+        </div>
+
+        <!-- CONTROLS -->
+        <div class="controls">
+            <button onclick="randomizeChart()">Randomize</button>
+            <button onclick="clearChart()">Clear All</button>
+            <button class="primary" onclick="downloadPNG()">Download as PNG</button>
+        </div>
+    </div>
+
+    <!-- FOOTER -->
+    <footer>
+        Not affiliated with GitHub. Made for fun. •
+        <a href="https://github.com" target="_blank">GitHub</a>
+    </footer>
+
+    <!-- JAVASCRIPT -->
+    <script src="https://cdn.jsdelivr.net/npm/html2canvas@1.4.1/dist/html2canvas.min.js"></script>
+    <script>
+        // === CONFIGURATION ===
+        const WEEKS = 52;
+        const DAYS_PER_WEEK = 7;
+        const CELL_SIZE = 10;
+        const CELL_GAP = 2;
+        const CELL_STEP = CELL_SIZE + CELL_GAP; // 12px
+        const BORDER_RADIUS = 2;
+        const LEFT_MARGIN = 40;
+        const TOP_MARGIN = 30;
+
+        // GitHub contribution color palettes
+        const COLOR_THEMES = {
+            light: [
+                '#ebedf0', // Level 0 - no contributions
+                '#9be9a8', // Level 1 - low
+                '#40c463', // Level 2 - medium
+                '#30a14e', // Level 3 - high
+                '#216e39'  // Level 4 - very high
+            ],
+            dark: [
+                '#161b22', // Level 0 - no contributions (dark bg)
+                '#0e4429', // Level 1 - low
+                '#006d32', // Level 2 - medium
+                '#26a641', // Level 3 - high
+                '#39d353'  // Level 4 - very high
+            ]
+        };
+
+        // Day labels (Mon, Wed, Fri)
+        const DAY_LABELS = ['Mon', '', 'Wed', '', 'Fri', '', ''];
+
+        // Month labels (simplified - showing all 12 months evenly distributed)
+        const MONTH_LABELS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+        // === STATE ===
+        // 2D array to store contribution levels [week][day]
+        let contributionData = Array(WEEKS).fill(null).map(() => Array(DAYS_PER_WEEK).fill(0));
+
+        // Current theme
+        let currentTheme = localStorage.getItem('theme') || 'light';
+
+        // Get current color palette
+        function getCurrentColors() {
+            return COLOR_THEMES[currentTheme];
+        }
+
+        // === CONTRIBUTION TRACKING ===
+        function calculateTotalContributions() {
+            let total = 0;
+            for (let week = 0; week < WEEKS; week++) {
+                for (let day = 0; day < DAYS_PER_WEEK; day++) {
+                    // Count any non-zero level as a contribution
+                    if (contributionData[week][day] > 0) {
+                        total++;
+                    }
+                }
+            }
+            return total;
+        }
+
+        function updateContributionCount() {
+            const total = calculateTotalContributions();
+            const countElement = document.getElementById('total-contributions');
+            if (countElement) {
+                countElement.textContent = total;
+            }
+        }
+
+        // === SVG SETUP ===
+        const svg = document.getElementById('contributions-chart');
+
+        // === INITIALIZE CHART ===
+        function initializeChart() {
+            svg.innerHTML = ''; // Clear existing content
+
+            // Create main group with offset for labels
+            const mainGroup = createSVGElement('g', {
+                transform: `translate(${LEFT_MARGIN}, ${TOP_MARGIN})`
+            });
+
+            // Add day labels (left side)
+            for (let day = 0; day < DAYS_PER_WEEK; day++) {
+                if (DAY_LABELS[day]) {
+                    const label = createSVGElement('text', {
+                        x: -5,
+                        y: day * CELL_STEP + CELL_SIZE / 2,
+                        'text-anchor': 'end',
+                        'alignment-baseline': 'middle',
+                        class: 'day-label'
+                    });
+                    label.textContent = DAY_LABELS[day];
+                    mainGroup.appendChild(label);
+                }
+            }
+
+            // Add month labels (top)
+            const weeksPerMonth = Math.floor(WEEKS / 12);
+            for (let i = 0; i < 12; i++) {
+                const weekIndex = i * weeksPerMonth;
+                const label = createSVGElement('text', {
+                    x: weekIndex * CELL_STEP,
+                    y: -5,
+                    class: 'month-label'
+                });
+                label.textContent = MONTH_LABELS[i];
+                mainGroup.appendChild(label);
+            }
+
+            // Create weeks and cells
+            for (let week = 0; week < WEEKS; week++) {
+                const weekGroup = createSVGElement('g', {
+                    transform: `translate(${week * CELL_STEP}, 0)`
+                });
+
+                for (let day = 0; day < DAYS_PER_WEEK; day++) {
+                    const colors = getCurrentColors();
+                    const rect = createSVGElement('rect', {
+                        width: CELL_SIZE,
+                        height: CELL_SIZE,
+                        x: 0,
+                        y: day * CELL_STEP,
+                        rx: BORDER_RADIUS,
+                        fill: colors[contributionData[week][day]],
+                        class: 'contribution-square',
+                        'data-week': week,
+                        'data-day': day
+                    });
+
+                    // Add click handler (left-click to cycle levels)
+                    rect.addEventListener('click', () => handleSquareClick(week, day, rect));
+
+                    // Add right-click handler (clear cell)
+                    rect.addEventListener('contextmenu', (e) => handleRightClick(e, week, day, rect));
+
+                    weekGroup.appendChild(rect);
+                }
+
+                mainGroup.appendChild(weekGroup);
+            }
+
+            svg.appendChild(mainGroup);
+        }
+
+        // === HELPER: Create SVG Element ===
+        function createSVGElement(tag, attrs) {
+            const element = document.createElementNS('http://www.w3.org/2000/svg', tag);
+            for (let key in attrs) {
+                element.setAttribute(key, attrs[key]);
+            }
+            return element;
+        }
+
+        // === HANDLE SQUARE CLICK ===
+        function handleSquareClick(week, day, rect) {
+            const colors = getCurrentColors();
+            // Cycle through levels: 0 → 1 → 2 → 3 → 4 → 0
+            contributionData[week][day] = (contributionData[week][day] + 1) % colors.length;
+            const newLevel = contributionData[week][day];
+            rect.setAttribute('fill', colors[newLevel]);
+
+            // Update contribution count
+            updateContributionCount();
+        }
+
+        // === HANDLE RIGHT CLICK (CLEAR CELL) ===
+        function handleRightClick(event, week, day, rect) {
+            event.preventDefault(); // Prevent context menu from appearing
+
+            const colors = getCurrentColors();
+            // Set to level 0 (no contributions)
+            contributionData[week][day] = 0;
+            rect.setAttribute('fill', colors[0]);
+
+            // Update contribution count
+            updateContributionCount();
+        }
+
+        // === RANDOMIZE CHART ===
+        function randomizeChart() {
+            const colors = getCurrentColors();
+            for (let week = 0; week < WEEKS; week++) {
+                for (let day = 0; day < DAYS_PER_WEEK; day++) {
+                    contributionData[week][day] = Math.floor(Math.random() * colors.length);
+                }
+            }
+            initializeChart();
+            updateContributionCount();
+        }
+
+        // === CLEAR CHART ===
+        function clearChart() {
+            for (let week = 0; week < WEEKS; week++) {
+                for (let day = 0; day < DAYS_PER_WEEK; day++) {
+                    contributionData[week][day] = 0;
+                }
+            }
+            initializeChart();
+            updateContributionCount();
+        }
+
+        // === THEME TOGGLE ===
+        function toggleTheme() {
+            currentTheme = currentTheme === 'light' ? 'dark' : 'light';
+            localStorage.setItem('theme', currentTheme);
+            applyTheme();
+            updateLegendColors();
+            initializeChart(); // Redraw chart with new colors
+        }
+
+        function applyTheme() {
+            document.documentElement.setAttribute('data-theme', currentTheme);
+
+            // Toggle theme icons
+            const sunIcon = document.querySelector('.sun-icon');
+            const moonIcon = document.querySelector('.moon-icon');
+
+            if (currentTheme === 'dark') {
+                sunIcon.style.display = 'block';
+                moonIcon.style.display = 'none';
+            } else {
+                sunIcon.style.display = 'none';
+                moonIcon.style.display = 'block';
+            }
+        }
+
+        function updateLegendColors() {
+            const colors = getCurrentColors();
+            for (let i = 0; i < colors.length; i++) {
+                const legendSquare = document.getElementById(`legend-${i}`);
+                if (legendSquare) {
+                    legendSquare.style.background = colors[i];
+                }
+            }
+        }
+
+        // === DOWNLOAD AS PNG ===
+        async function downloadPNG() {
+            const exportArea = document.getElementById('export-area');
+            const bgColor = currentTheme === 'dark' ? '#0d1117' : '#ffffff';
+
+            try {
+                const canvas = await html2canvas(exportArea, {
+                    backgroundColor: bgColor,
+                    scale: 2, // Higher quality
+                    logging: false
+                });
+
+                // Convert canvas to blob and download
+                canvas.toBlob((blob) => {
+                    const url = URL.createObjectURL(blob);
+                    const link = document.createElement('a');
+                    link.href = url;
+                    link.download = `fakegit-contributions-${currentTheme}-${Date.now()}.png`;
+                    link.click();
+                    URL.revokeObjectURL(url);
+                });
+            } catch (error) {
+                console.error('Error generating PNG:', error);
+                alert('Failed to generate PNG. Please try again.');
+            }
+        }
+
+        // === INITIALIZE ON LOAD ===
+        applyTheme();
+        updateLegendColors();
+        initializeChart();
+    </script>
+</body>
+</html>
