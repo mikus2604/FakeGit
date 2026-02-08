@@ -149,6 +149,21 @@
             transition: background-color 0.3s ease, border-color 0.3s ease;
         }
 
+        /* Reduce padding on mobile for better space utilization */
+        @media (max-width: 768px) {
+            .container {
+                padding: 20px 15px;
+            }
+
+            #export-area {
+                padding: 30px 15px 20px 15px;
+            }
+
+            body {
+                padding: 20px 15px;
+            }
+        }
+
         /* === CHART AREA === */
         #export-area {
             padding: 50px 50px 20px 50px;
@@ -170,13 +185,47 @@
             font-weight: 600;
         }
 
+        /* Horizontal scroll wrapper for mobile responsiveness */
         .chart-wrapper {
             overflow: visible;
             margin-bottom: 0;
         }
 
+        /* Enable horizontal scrolling on mobile devices */
+        @media (max-width: 768px) {
+            .chart-wrapper {
+                overflow-x: auto; /* Enable horizontal scrolling */
+                overflow-y: hidden;
+                -webkit-overflow-scrolling: touch; /* Smooth scrolling on iOS */
+                scroll-behavior: smooth; /* Smooth scroll behavior */
+                margin-left: -15px; /* Compensate for container padding */
+                margin-right: -15px;
+                padding: 0 15px;
+            }
+
+            /* Add subtle scrollbar styling for better UX */
+            .chart-wrapper::-webkit-scrollbar {
+                height: 8px;
+            }
+
+            .chart-wrapper::-webkit-scrollbar-track {
+                background: var(--bg-secondary);
+                border-radius: 4px;
+            }
+
+            .chart-wrapper::-webkit-scrollbar-thumb {
+                background: var(--border-default);
+                border-radius: 4px;
+            }
+
+            .chart-wrapper::-webkit-scrollbar-thumb:hover {
+                background: var(--text-tertiary);
+            }
+        }
+
         #contributions-chart {
             display: block;
+            min-width: 785px; /* Prevent chart from shrinking on mobile */
         }
 
         /* === SVG STYLES === */
@@ -281,6 +330,26 @@
             margin-top: 8px;
         }
 
+        /* Mobile scroll hint */
+        .scroll-hint {
+            display: none; /* Hidden by default on desktop */
+            font-size: 11px;
+            color: var(--text-secondary);
+            text-align: center;
+            margin-top: 8px;
+            opacity: 0.7;
+        }
+
+        @media (max-width: 768px) {
+            .scroll-hint {
+                display: block; /* Show scroll hint on mobile */
+            }
+
+            .legend-hint {
+                text-align: center; /* Center the hint text on mobile */
+            }
+        }
+
         /* === FOOTER === */
         footer {
             margin-top: 40px;
@@ -314,7 +383,7 @@
 
     <!-- HEADER -->
     <h1>FakeGit: Fake GitHub Contributions Generator</h1>
-    <p class="subtitle">Left-click to cycle levels • Right-click to clear • Export as PNG</p>
+    <p class="subtitle">Click or drag to paint • Right-click to clear • Export as PNG</p>
 
     <!-- MAIN CONTAINER -->
     <div class="container">
@@ -347,6 +416,11 @@
         <!-- LEGEND HINT -->
         <div class="legend-hint">
             Right-click to clear cell
+        </div>
+
+        <!-- SCROLL HINT (Mobile only) -->
+        <div class="scroll-hint">
+            ← Swipe to see full chart →
         </div>
 
         <!-- CONTROLS -->
@@ -406,6 +480,11 @@
 
         // Current theme
         let currentTheme = localStorage.getItem('theme') || 'light';
+
+        // Drag state
+        let isDragging = false;
+        let dragLevel = null; // The level to paint while dragging
+        let hasDragged = false; // Track if user has dragged (to prevent click after drag)
 
         // Get current color palette
         function getCurrentColors() {
@@ -500,6 +579,11 @@
                     // Add right-click handler (clear cell)
                     rect.addEventListener('contextmenu', (e) => handleRightClick(e, week, day, rect));
 
+                    // Add drag handlers
+                    rect.addEventListener('mousedown', (e) => handleMouseDown(e, week, day, rect));
+                    rect.addEventListener('mouseenter', () => handleMouseEnter(week, day, rect));
+                    rect.addEventListener('mouseup', () => handleMouseUp());
+
                     weekGroup.appendChild(rect);
                 }
 
@@ -520,6 +604,12 @@
 
         // === HANDLE SQUARE CLICK ===
         function handleSquareClick(week, day, rect) {
+            // Don't process click if user was dragging
+            if (hasDragged) {
+                hasDragged = false;
+                return;
+            }
+
             const colors = getCurrentColors();
             // Cycle through levels: 0 → 1 → 2 → 3 → 4 → 0
             contributionData[week][day] = (contributionData[week][day] + 1) % colors.length;
@@ -541,6 +631,44 @@
 
             // Update contribution count
             updateContributionCount();
+        }
+
+        // === DRAG HANDLERS ===
+        function handleMouseDown(event, week, day, rect) {
+            // Only start drag on left mouse button
+            if (event.button !== 0) return;
+
+            event.preventDefault();
+            isDragging = true;
+            hasDragged = false; // Reset drag flag
+
+            const colors = getCurrentColors();
+            // Set drag level to the next level after cycling
+            const currentLevel = contributionData[week][day];
+            dragLevel = (currentLevel + 1) % colors.length;
+
+            // Apply the level to the clicked cell
+            contributionData[week][day] = dragLevel;
+            rect.setAttribute('fill', colors[dragLevel]);
+            updateContributionCount();
+        }
+
+        function handleMouseEnter(week, day, rect) {
+            // Only paint if we're dragging
+            if (!isDragging) return;
+
+            hasDragged = true; // Mark that user has dragged
+
+            const colors = getCurrentColors();
+            // Apply the drag level to this cell
+            contributionData[week][day] = dragLevel;
+            rect.setAttribute('fill', colors[dragLevel]);
+            updateContributionCount();
+        }
+
+        function handleMouseUp() {
+            isDragging = false;
+            dragLevel = null;
         }
 
         // === RANDOMIZE CHART ===
@@ -605,16 +733,113 @@
         async function downloadPNG() {
             const exportArea = document.getElementById('export-area');
             const bgColor = currentTheme === 'dark' ? '#0d1117' : '#ffffff';
+            const EXPORT_PADDING = 28; // Clean, minimal padding on all sides
 
             try {
-                const canvas = await html2canvas(exportArea, {
-                    backgroundColor: bgColor,
-                    scale: 2, // Higher quality
-                    logging: false
+                // Clone the export area to avoid affecting the visible DOM
+                const clone = exportArea.cloneNode(true);
+
+                // Create a temporary wrapper for off-screen rendering
+                const tempWrapper = document.createElement('div');
+                tempWrapper.style.position = 'absolute';
+                tempWrapper.style.left = '-9999px'; // Position off-screen
+                tempWrapper.style.top = '0';
+                tempWrapper.style.display = 'inline-block'; // Shrink-wrap to content
+                tempWrapper.style.overflow = 'visible';
+                tempWrapper.style.background = 'transparent';
+
+                // Style the clone to ensure clean layout
+                clone.style.display = 'inline-block'; // Shrink-wrap to natural content width
+                clone.style.padding = '0'; // Remove all padding
+                clone.style.margin = '0';
+                clone.style.background = 'transparent';
+                clone.style.boxSizing = 'border-box';
+                clone.style.overflow = 'visible';
+
+                // Style the chart header
+                const clonedHeader = clone.querySelector('.chart-header');
+                if (clonedHeader) {
+                    clonedHeader.style.marginBottom = '8px';
+                    clonedHeader.style.width = 'auto';
+                    clonedHeader.style.display = 'block';
+                }
+
+                const clonedCount = clone.querySelector('.contribution-count');
+                if (clonedCount) {
+                    clonedCount.style.margin = '0';
+                    clonedCount.style.padding = '0';
+                    clonedCount.style.whiteSpace = 'nowrap'; // Prevent text wrapping
+                }
+
+                // Style the chart wrapper
+                const clonedChartWrapper = clone.querySelector('.chart-wrapper');
+                if (clonedChartWrapper) {
+                    clonedChartWrapper.style.overflow = 'visible';
+                    clonedChartWrapper.style.margin = '0';
+                    clonedChartWrapper.style.padding = '0';
+                    clonedChartWrapper.style.width = 'auto';
+                    clonedChartWrapper.style.display = 'block';
+                }
+
+                // Fix the SVG dimensions
+                const clonedSvg = clone.querySelector('#contributions-chart');
+                if (clonedSvg) {
+                    clonedSvg.style.display = 'block';
+                    clonedSvg.style.width = '785px';
+                    clonedSvg.style.height = '130px';
+                    clonedSvg.style.minWidth = 'unset';
+                    clonedSvg.setAttribute('width', '785');
+                    clonedSvg.setAttribute('height', '130');
+                }
+
+                // Append clone to wrapper, then wrapper to body
+                tempWrapper.appendChild(clone);
+                document.body.appendChild(tempWrapper);
+
+                // Wait for layout to settle and fonts to load
+                await new Promise(resolve => setTimeout(resolve, 100));
+
+                // Measure the actual rendered content dimensions
+                const cloneBounds = clone.getBoundingClientRect();
+                const contentWidth = Math.ceil(cloneBounds.width);
+                const contentHeight = Math.ceil(cloneBounds.height);
+
+                // Capture the clone with html2canvas using measured dimensions
+                const canvas = await html2canvas(clone, {
+                    backgroundColor: 'transparent',
+                    scale: 2, // Higher quality (2x resolution)
+                    logging: false,
+                    width: contentWidth,
+                    height: contentHeight,
+                    windowWidth: contentWidth,
+                    windowHeight: contentHeight,
+                    x: 0,
+                    y: 0,
+                    scrollX: 0,
+                    scrollY: 0
                 });
 
-                // Convert canvas to blob and download
-                canvas.toBlob((blob) => {
+                // Remove temporary wrapper
+                document.body.removeChild(tempWrapper);
+
+                // Create final canvas with even padding on all sides
+                const paddedCanvas = document.createElement('canvas');
+                const ctx = paddedCanvas.getContext('2d');
+
+                // Calculate dimensions with padding (account for 2x scale)
+                const scaledPadding = EXPORT_PADDING * 2;
+                paddedCanvas.width = canvas.width + (scaledPadding * 2); // Even left + right
+                paddedCanvas.height = canvas.height + (scaledPadding * 2); // Even top + bottom
+
+                // Fill background with theme color
+                ctx.fillStyle = bgColor;
+                ctx.fillRect(0, 0, paddedCanvas.width, paddedCanvas.height);
+
+                // Draw the content canvas centered with even padding on all sides
+                ctx.drawImage(canvas, scaledPadding, scaledPadding);
+
+                // Convert padded canvas to blob and download
+                paddedCanvas.toBlob((blob) => {
                     const url = URL.createObjectURL(blob);
                     const link = document.createElement('a');
                     link.href = url;
@@ -632,6 +857,9 @@
         applyTheme();
         updateLegendColors();
         initializeChart();
+
+        // Add global mouseup listener to handle drag ending outside SVG
+        document.addEventListener('mouseup', handleMouseUp);
     </script>
 </body>
 </html>
